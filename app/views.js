@@ -1,109 +1,98 @@
-// HTML for each page, built from the deal data. Every value is escaped before it goes into the page.
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
-const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const usd = (n) => `$${n.toLocaleString('en-US')}`;
-const percentOff = (d) => Math.round((1 - d.price / d.was) * 100);
-const day = (iso) => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+export const usd = (value) => '$' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const percentOff = (d) => Math.round((1 - d.price / d.was) * 100);
+export const day = (iso) => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
 
-// Verdict: a plain signal, computed from the discount alone, so it never claims
-// more than the prices show. >=50% STEAL, 30-49% REAL DEAL, 15-29% DECENT, under 15% WEAK.
+// The verdict is computed from the discount alone, so it never claims more than the prices show.
 export function verdict(d) {
-  const p = percentOff(d);
-  if (p >= 50) return { label: 'STEAL', cls: 'v-steal' };
-  if (p >= 30) return { label: 'REAL DEAL', cls: 'v-real' };
-  if (p >= 15) return { label: 'DECENT', cls: 'v-decent' };
-  return { label: 'WEAK', cls: 'v-weak' };
+  const off = percentOff(d);
+  if (off >= 50) return { label: 'STEAL', className: 'v-steal' };
+  if (off >= 30) return { label: 'REAL DEAL', className: 'v-real' };
+  if (off >= 15) return { label: 'DECENT', className: 'v-decent' };
+  return { label: 'WEAK', className: 'v-weak' };
 }
 
-export function categories(deals) {
-  return [...new Set(deals.map((d) => d.category))].sort();
-}
+export const categories = (deals) => [...new Set(deals.map((d) => d.category))].sort((a, b) => a.localeCompare(b));
+export const stores = (deals) => [...new Set(deals.map((d) => d.store))].sort((a, b) => a.localeCompare(b));
 
-export function stores(deals) {
-  return [...new Set(deals.map((d) => d.store))].sort();
-}
+const badge = (d) => {
+  const result = verdict(d);
+  return `<span class="verdict ${escape(result.className)}">${escape(result.label)}</span>`;
+};
+const storeLink = (d) => `<a class="store-link" href="${escape(d.url)}" target="_blank" rel="noopener noreferrer">View at ${escape(d.store)} <span aria-hidden="true">↗</span></a>`;
 
-function card(d) {
-  const v = verdict(d);
+export function card(d) {
   return `<li class="card">
-  <a class="card-title" href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a>
-  <div class="card-meta"><span>${escape(d.store)}</span><span>${escape(d.category)}</span></div>
-  <div class="card-price"><strong>${usd(d.price)}</strong> <s>${usd(d.was)}</s> <span class="off">${percentOff(d)}% off</span></div>
-  <div class="card-foot"><span class="verdict ${v.cls}">${v.label}</span><a class="store-link" href="${escape(d.url)}" rel="noopener">View at ${escape(d.store)} &rarr;</a></div>
-  <div class="card-checked">Checked ${day(d.checked)}</div>
-</li>`;
+    <p class="eyebrow">${escape(d.store)} · ${escape(d.category)}</p>
+    <h2><a href="#/deal/${escape(encodeURIComponent(d.id))}">${escape(d.title)}</a></h2>
+    <p class="price-row"><strong class="price">${escape(usd(d.price))}</strong> <span class="usual">was <s>${escape(usd(d.was))}</s></span> <span class="discount">${escape(percentOff(d))}% off</span></p>
+    <div class="card-actions">${badge(d)} ${storeLink(d)}</div>
+    <p class="checked">Checked <time datetime="${escape(d.checked)}">${escape(day(d.checked))}</time></p>
+  </li>`;
 }
 
-export function applyFilters(deals, f) {
-  const q = (f.q || '').trim().toLowerCase();
-  let out = deals.filter((d) => {
-    if (q && !`${d.title} ${d.store} ${d.category}`.toLowerCase().includes(q)) return false;
-    if (f.category && d.category !== f.category) return false;
-    if (f.store && d.store !== f.store) return false;
-    if (f.minOff && percentOff(d) < f.minOff) return false;
-    return true;
-  });
-  if (f.sort === 'discount') out = [...out].sort((a, b) => percentOff(b) - percentOff(a));
-  else if (f.sort === 'price-asc') out = [...out].sort((a, b) => a.price - b.price);
-  else if (f.sort === 'price-desc') out = [...out].sort((a, b) => b.price - a.price);
-  else out = [...out].sort((a, b) => percentOff(b) - percentOff(a));
-  return out;
+export function applyFilters(deals, f = {}) {
+  const query = String(f.q || '').trim().toLocaleLowerCase('en-US');
+  const filtered = deals.filter((d) =>
+    (!query || `${d.title} ${d.store} ${d.category}`.toLocaleLowerCase('en-US').includes(query)) &&
+    (!f.category || d.category === f.category) &&
+    (!f.store || d.store === f.store) &&
+    percentOff(d) >= (Number(f.minOff) || 0)
+  );
+  const comparators = {
+    'price-asc': (a, b) => a.price - b.price,
+    'price-desc': (a, b) => b.price - a.price,
+    discount: (a, b) => percentOff(b) - percentOff(a) || (b.was - b.price) - (a.was - a.price),
+  };
+  return filtered.sort(comparators[f.sort] || comparators.discount);
 }
 
-export function list(deals, f) {
-  const cats = categories(deals);
-  const sts = stores(deals);
-  const shown = applyFilters(deals, f);
-  const avg = deals.length ? Math.round(deals.reduce((s, d) => s + percentOff(d), 0) / deals.length) : 0;
-  const best = deals.length ? Math.max(...deals.map(percentOff)) : 0;
-  return `<section class="stats">
-  <div><strong>${deals.length}</strong><span>deals checked</span></div>
-  <div><strong>${avg}%</strong><span>average discount</span></div>
-  <div><strong>${best}%</strong><span>biggest discount</span></div>
-  <div><strong>${cats.length}</strong><span>categories</span></div>
-  <div><strong>${sts.length}</strong><span>stores</span></div>
-</section>
-<h1>Black Friday deals</h1>
-<p class="lede">Search and filter by category, store and discount. The verdict badge says whether the discount makes it a real deal.</p>
-<form class="filters" id="filters">
-  <label>Search <input type="search" name="q" value="${escape(f.q || '')}" placeholder="Product, store or category"></label>
-  <label>Category <select name="category"><option value="">All categories</option>${cats.map((c) => `<option value="${escape(c)}"${f.category === c ? ' selected' : ''}>${escape(c)}</option>`).join('')}</select></label>
-  <label>Store <select name="store"><option value="">All stores</option>${sts.map((s) => `<option value="${escape(s)}"${f.store === s ? ' selected' : ''}>${escape(s)}</option>`).join('')}</select></label>
-  <label>Discount <select name="minOff">
-    <option value="0"${!f.minOff ? ' selected' : ''}>Any discount</option>
-    <option value="15"${f.minOff === 15 ? ' selected' : ''}>15% off or more</option>
-    <option value="30"${f.minOff === 30 ? ' selected' : ''}>30% off or more</option>
-    <option value="50"${f.minOff === 50 ? ' selected' : ''}>50% off or more</option>
-  </select></label>
-  <label>Sort <select name="sort">
-    <option value="discount"${f.sort === 'discount' ? ' selected' : ''}>Biggest discount</option>
-    <option value="price-asc"${f.sort === 'price-asc' ? ' selected' : ''}>Lowest price</option>
-    <option value="price-desc"${f.sort === 'price-desc' ? ' selected' : ''}>Highest price</option>
-  </select></label>
-</form>
-<p class="count">${shown.length} of ${deals.length} deals shown</p>
-<ul class="deals">${shown.length ? shown.map(card).join('') : '<li class="empty">No deal matches these filters.</li>'}</ul>`;
+const option = (value, label, selected) => `<option value="${escape(value)}"${String(value) === String(selected ?? '') ? ' selected' : ''}>${escape(label)}</option>`;
+const statistic = (value, label) => `<div class="stat"><strong>${escape(value)}</strong><span>${escape(label)}</span></div>`;
+
+export function list(deals, f = {}) {
+  const filtered = applyFilters(deals, f);
+  const allCategories = categories(deals);
+  const allStores = stores(deals);
+  const discounts = deals.map(percentOff);
+  const average = deals.length ? Math.round(discounts.reduce((sum, off) => sum + off, 0) / deals.length) : 0;
+  const biggest = discounts.length ? Math.max(...discounts) : 0;
+  return `<section aria-label="Deal overview" class="stats">
+    ${statistic(deals.length, 'Deals')}${statistic(average + '%', 'Avg discount')}${statistic(biggest + '%', 'Biggest discount')}${statistic(allCategories.length, 'Categories')}${statistic(allStores.length, 'Stores')}
+  </section>
+  <h1>Black Friday deals</h1>
+  <p class="lede">Compare sale prices, see the savings, and find a deal worth a closer look. Checked 28 Nov 2026; confirm the current price at the store.</p>
+  <form class="filters" id="filters" role="search" aria-label="Filter deals">
+    <label class="search-field" for="search">Search deals<input id="search" name="q" type="search" placeholder="Search products, stores, categories…" value="${escape(f.q || '')}" autocomplete="off"></label>
+    <label for="category">Category<select id="category" name="category">${option('', 'All categories', f.category)}${allCategories.map((value) => option(value, value, f.category)).join('')}</select></label>
+    <label for="store">Store<select id="store" name="store">${option('', 'All stores', f.store)}${allStores.map((value) => option(value, value, f.store)).join('')}</select></label>
+    <label for="minOff">Discount<select id="minOff" name="minOff">${[[0, 'Any discount'], [15, '15% or more'], [30, '30% or more'], [50, '50% or more']].map(([value, label]) => option(value, label, f.minOff ?? 0)).join('')}</select></label>
+    <label for="sort">Sort by<select id="sort" name="sort">${[['discount', 'Biggest discount'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']].map(([value, label]) => option(value, label, f.sort || 'discount')).join('')}</select></label>
+  </form>
+  <p class="result-count" role="status">Showing ${escape(filtered.length)} of ${escape(deals.length)} deals</p>
+  ${filtered.length ? `<ul class="deals">${filtered.map(card).join('')}</ul>` : '<p class="empty">No deal matches these filters.</p>'}`;
 }
 
 export function deal(d) {
-  const v = verdict(d);
-  return `<p><a href="#/">&larr; All deals</a></p>
-<h1>${escape(d.title)}</h1>
-<p><span class="verdict ${v.cls}">${v.label}</span> <span class="off-big">${percentOff(d)}% off</span></p>
-<dl>
-  <dt>Store</dt><dd>${escape(d.store)}</dd>
-  <dt>Category</dt><dd>${escape(d.category)}</dd>
-  <dt>Sale price</dt><dd><strong>${usd(d.price)}</strong></dd>
-  <dt>Usual price</dt><dd><s>${usd(d.was)}</s></dd>
-  <dt>You save</dt><dd>${usd(d.was - d.price)}</dd>
-  <dt>Checked</dt><dd>${day(d.checked)}</dd>
-  <dt>Read in</dt><dd>${escape(d.source)}</dd>
-</dl>
-<p><a class="store-link big" href="${escape(d.url)}" rel="noopener">Find it at ${escape(d.store)} &rarr;</a></p>
-<p class="note">Verdict is computed from the discount alone: 50%+ is a STEAL, 30%+ a REAL DEAL, 15%+ DECENT, under 15% WEAK. Prices change — confirm at the store.</p>`;
+  return `<article class="detail">
+    <a class="back" href="#/">← All deals</a>
+    <h1>${escape(d.title)}</h1>
+    <p class="detail-verdict">${badge(d)} <strong>${escape(percentOff(d))}% off</strong></p>
+    <dl>
+      <dt>Store</dt><dd>${escape(d.store)}</dd>
+      <dt>Category</dt><dd>${escape(d.category)}</dd>
+      <dt>Sale price</dt><dd class="price">${escape(usd(d.price))}</dd>
+      <dt>Usual price</dt><dd><s>${escape(usd(d.was))}</s></dd>
+      <dt>You save</dt><dd>${escape(usd(d.was - d.price))} (${escape(percentOff(d))}%)</dd>
+      <dt>Checked</dt><dd><time datetime="${escape(d.checked)}">${escape(day(d.checked))}</time></dd>
+      <dt>Read in</dt><dd>${escape(d.source)}</dd>
+    </dl>
+    <p>${storeLink(d)}</p>
+    <p class="verdict-note">The verdict uses the rounded discount against the listed usual price: 50%+ STEAL, 30%+ REAL DEAL, 15%+ DECENT, under 15% WEAK. It describes the listed savings only. Prices and availability can change; confirm at the store before buying.</p>
+  </article>`;
 }
 
 export function missing() {
-  return `<h1>Not found</h1>
-<p>There is no deal at this address. <a href="#/">See all deals</a>.</p>`;
+  return '<section class="empty"><h1>Deal not found</h1><p>This deal could not be found.</p><a href="#/">Back to all deals</a></section>';
 }

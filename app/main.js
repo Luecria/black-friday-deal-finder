@@ -1,68 +1,56 @@
-// Deal finder: every deal and a page for each, on hash routes. The deals are in data.js, so the site needs no
-// network to show them; each deal links out to its store.
-//
-//   #/            the list, with search + filters by category, store, discount, and sorting
-//   #/deal/<id>   one deal
-//
-// window.__shotReady is false while a page renders and true once it is on screen, so a screenshot script knows when
-// to capture.
-
 import { deals } from './data.js';
 import { deal, list, missing } from './views.js';
 
-const app = document.getElementById('app');
-
-let filters = { q: '', category: '', store: '', minOff: 0, sort: 'discount' };
-
-function readFilters() {
-  const form = document.getElementById('filters');
-  if (!form) return filters;
-  const data = new FormData(form);
-  return {
-    q: data.get('q') || '',
-    category: data.get('category') || '',
-    store: data.get('store') || '',
-    minOff: Number(data.get('minOff') || 0),
-    sort: data.get('sort') || 'discount',
-  };
-}
+const filters = { q: '', category: '', store: '', minOff: 0, sort: 'discount' };
+const app = document.querySelector('#app');
+const pageTitle = 'Black Friday Deal Finder — Real deals, checked 28 Nov 2026';
 
 function renderList() {
-  const wasTyping = document.activeElement && document.activeElement.name === 'q';
-  const caret = wasTyping ? document.activeElement.selectionStart : 0;
-  const scroll = window.scrollY;
   app.innerHTML = list(deals, filters);
-  const form = document.getElementById('filters');
-  form.addEventListener('input', () => {
-    filters = readFilters();
+  const form = app.querySelector('#filters');
+  form.addEventListener('input', (event) => {
+    const active = document.activeElement;
+    const isSearch = active?.name === 'q';
+    const caret = isSearch ? [active.selectionStart, active.selectionEnd, active.selectionDirection] : null;
+    const scrollY = window.scrollY;
+    const values = new FormData(form);
+    filters.q = values.get('q') || '';
+    filters.category = values.get('category') || '';
+    filters.store = values.get('store') || '';
+    filters.minOff = Number(values.get('minOff')) || 0;
+    filters.sort = values.get('sort') || 'discount';
     renderList();
+    if (isSearch) {
+      const search = app.querySelector('[name="q"]');
+      search.focus();
+      search.setSelectionRange(caret[0], caret[1], caret[2]);
+    }
+    window.scrollTo(0, scrollY);
   });
-  form.addEventListener('submit', (e) => e.preventDefault());
-  if (wasTyping) {
-    const search = form.querySelector('input[name="q"]');
-    search.focus();
-    search.setSelectionRange(caret, caret);
-  }
-  window.scrollTo(0, scroll);
 }
 
 function render() {
   window.__shotReady = false;
-  const match = location.hash.match(/^#\/deal\/([^/?]+)/);
+  document.title = pageTitle;
+  const match = (location.hash || '#/').match(/^#\/deal\/(.+)$/);
   if (match) {
-    const found = deals.find((d) => d.id === decodeURIComponent(match[1]));
-    document.title = `${found ? found.title : 'Not found'} | Black Friday Deal Finder`;
+    let id;
+    try {
+      id = decodeURIComponent(match[1]);
+    } catch {
+      id = '';
+    }
+    const found = deals.find((item) => item.id === id);
     app.innerHTML = found ? deal(found) : missing();
   } else {
-    document.title = 'Black Friday Deal Finder';
     renderList();
   }
-  window.scrollTo(0, 0);
   window.__shotReady = true;
 }
 
 window.addEventListener('hashchange', () => {
-  filters = { q: '', category: '', store: '', minOff: 0, sort: 'discount' };
+  Object.assign(filters, { q: '', category: '', store: '', minOff: 0, sort: 'discount' });
   render();
 });
+
 render();

@@ -38,3 +38,5 @@ writeFileSync(
   join(out, 'dossier.json'),
   buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
 );
+// This entry builds the Black Friday deal finder site from the static app files.
+// It packages the site and screenshots with the make.fun submission dossier.
