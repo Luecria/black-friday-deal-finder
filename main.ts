@@ -1,3 +1,5 @@
+// This entry builds the Black Friday deal finder site from the static app files.
+// It packages the site and screenshots with the make.fun submission dossier.
 // A working black-friday-deal-finder-01 entry (Node 22, standard library only): the site is this directory's app/
 // folder, plain static files a browser opens at app/index.html (ES modules, CSS, no build step), its deals held in its
 // own files: nothing it runs, styles or shows loads over the network, and each deal links out to its store. The program
