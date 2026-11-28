@@ -1,0 +1,160 @@
+:root {
+  --ink: #141414;
+  --muted: #5c5c5c;
+  --line: #e4e4e4;
+  --accent: #0b5d3b;
+  --accent-soft: #e6f4ec;
+  --warn: #8a5a00;
+  --warn-soft: #fff4d6;
+  --hot: #a10000;
+  --hot-soft: #fde8e8;
+  --card: #ffffff;
+  --bg: #fafafa;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 960px;
+  padding: 0 16px 48px;
+  font: 17px/1.55 system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+header { padding: 20px 0 8px; }
+.brand {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: inherit;
+  text-decoration: none;
+}
+.tagline { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+
+a { color: var(--accent); }
+
+h1 { font-size: 24px; margin: 20px 0 8px; letter-spacing: -0.01em; }
+.lede { color: var(--muted); margin: 0 0 16px; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+.stats div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.stats strong { display: block; font-size: 22px; }
+.stats span { font-size: 12px; color: var(--muted); }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.filters input,
+.filters select {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink);
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  min-width: 0;
+}
+.filters input[type="search"] { min-width: 220px; }
+
+.count { color: var(--muted); font-size: 14px; margin: 8px 0; }
+
+.deals {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.deals .empty { grid-column: 1 / -1; color: var(--muted); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-title { font-size: 18px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.card-title:hover { color: var(--accent); }
+.card-meta { display: flex; gap: 8px; font-size: 13px; color: var(--muted); }
+.card-meta span + span::before { content: "· "; }
+.card-price { font-size: 16px; }
+.card-price strong { font-size: 20px; }
+.card-price s { color: var(--muted); }
+.off { color: var(--hot); font-weight: 700; }
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-checked { font-size: 12px; color: var(--muted); }
+
+.verdict {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.v-steal { background: var(--hot-soft); color: var(--hot); }
+.v-real { background: var(--accent-soft); color: var(--accent); }
+.v-decent { background: var(--warn-soft); color: var(--warn); }
+.v-weak { background: #eee; color: var(--muted); }
+
+.store-link { font-weight: 600; text-decoration: none; }
+.store-link:hover { text-decoration: underline; }
+.store-link.big { font-size: 18px; }
+.off-big { font-size: 20px; font-weight: 800; color: var(--hot); }
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+dt { font-weight: 600; }
+dd { margin: 0; }
+.note { color: var(--muted); font-size: 14px; }
+
+footer { margin-top: 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 700px) {
+  .deals { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(3, 1fr); }
+  .filters input[type="search"] { min-width: 0; width: 100%; }
+  .filters label { flex: 1 1 45%; }
+}
